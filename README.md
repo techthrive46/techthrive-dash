@@ -1,4 +1,4 @@
-# TechThrive Hub
+# ArsThrive Hub
 
 Unified workspace bringing together kanban boards, project management, and (future) email, YouTube analytics, and blog tracking.
 

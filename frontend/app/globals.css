@@ -310,6 +310,15 @@ body {
   border-radius: 0 0 4px 0;
 }
 
+/* Active tab on the sign-in / sign-up switch. */
+.auth-tab-active {
+  background: var(--surface);
+}
+
+.dark .auth-tab-active {
+  background: var(--surface-hover);
+}
+
 .pulse-dot {
   animation: pulse-dot 2s ease-in-out infinite;
 }

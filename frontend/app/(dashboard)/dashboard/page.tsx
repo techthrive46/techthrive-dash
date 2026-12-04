@@ -177,7 +177,7 @@ export default function DashboardHomePage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs text-[var(--muted)]">
-            TechThrive <span className="text-[var(--muted-light)]">/</span>{" "}
+            ArsThrive <span className="text-[var(--muted-light)]">/</span>{" "}
             <span className="text-[var(--foreground)]">Dashboard</span>
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-4">

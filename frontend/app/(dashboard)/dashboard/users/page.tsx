@@ -192,6 +192,11 @@ function UserRow({ user, isSelf }: { user: ManagedUser; isSelf: boolean }) {
             <span className="truncate text-sm font-medium text-[var(--foreground)]">{user.email}</span>
             <Badge variant={badge.variant}>{badge.label}</Badge>
             {user.is_staff && <Badge>Admin</Badge>}
+            {user.auth_methods.includes("google") && (
+              <Badge variant="muted" title="Can sign in with Google">
+                Google
+              </Badge>
+            )}
             {isSelf && <Badge variant="muted">You</Badge>}
           </div>
           <p className="mt-0.5 font-mono text-[11px] text-[var(--muted)]">

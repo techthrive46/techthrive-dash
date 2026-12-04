@@ -27,6 +27,8 @@ export interface ManagedUser extends User {
   last_login: string | null;
   reviewed_by: User | null;
   reviewed_at: string | null;
+  /** How the account can sign in. */
+  auth_methods: ("password" | "google")[];
 }
 
 export interface ManagedUserList {
