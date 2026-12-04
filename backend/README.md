@@ -1,6 +1,6 @@
-# TechThrive Dashboard — Backend
+# ArsThrive Dashboard — Backend
 
-Django REST API for the TechThrive unified workspace.
+Django REST API for the ArsThrive unified workspace.
 
 ## Stack
 

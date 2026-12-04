@@ -40,10 +40,13 @@ type CanvasPayload = Partial<
 
 export class ApiError extends Error {
   status: number;
+  /** Machine-readable reason, when the API sends one (e.g. "account_pending"). */
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -107,6 +110,7 @@ async function apiFetch<T>(
 
   if (!response.ok) {
     let message = "Request failed";
+    let code: string | undefined;
     try {
       const errorData = await response.json();
       // DRF field errors look like {"email": ["No account uses this email."]}.
@@ -118,10 +122,11 @@ async function apiFetch<T>(
         errorData.non_field_errors?.[0] ||
         firstFieldError ||
         JSON.stringify(errorData);
+      if (typeof errorData.code === "string") code = errorData.code;
     } catch {
       message = response.statusText;
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, code);
   }
 
   if (response.status === 204) {
@@ -137,17 +142,32 @@ function unwrapList<T>(data: PaginatedResponse<T> | T[]): T[] {
 }
 
 export const api = {
+  // Auth calls skip the 401 refresh-and-retry: a 401 here is the answer (e.g.
+  // "waiting for an admin"), and retrying would replace it with "Unauthorized".
   register: (email: string, password: string) =>
-    apiFetch<RegisterResponse>("/api/auth/register/", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
+    apiFetch<RegisterResponse>(
+      "/api/auth/register/",
+      { method: "POST", body: JSON.stringify({ email, password }) },
+      false,
+    ),
 
   login: async (email: string, password: string) => {
-    const tokens = await apiFetch<AuthTokens>("/api/auth/login/", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
+    const tokens = await apiFetch<AuthTokens>(
+      "/api/auth/login/",
+      { method: "POST", body: JSON.stringify({ email, password }) },
+      false,
+    );
+    setTokens(tokens.access, tokens.refresh);
+    return tokens;
+  },
+
+  /** Sign in, or sign up, with a Google ID token from the Google button. */
+  googleLogin: async (credential: string) => {
+    const tokens = await apiFetch<AuthTokens>(
+      "/api/auth/google/",
+      { method: "POST", body: JSON.stringify({ credential }) },
+      false,
+    );
     setTokens(tokens.access, tokens.refresh);
     return tokens;
   },

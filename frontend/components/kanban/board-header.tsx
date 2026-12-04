@@ -108,7 +108,7 @@ export function BoardHeader({
     >
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
         <Link href="/dashboard" className="transition-colors hover:text-[var(--foreground)]">
-          TechThrive
+          ArsThrive
         </Link>
         <span className="text-[var(--muted-light)]" aria-hidden>/</span>
         <Link href="/dashboard/kanban" className="transition-colors hover:text-[var(--foreground)]">

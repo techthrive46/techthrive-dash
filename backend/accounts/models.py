@@ -49,6 +49,9 @@ class User(AbstractUser):
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # The Google account (its stable `sub` claim) that can sign in as this
+    # user. Matched before email, because a Google account's email can change.
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

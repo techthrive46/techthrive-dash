@@ -79,7 +79,7 @@ const navItems: NavItem[] = [
 ];
 
 export function initialsFor(email: string | undefined): string {
-  if (!email) return "TT";
+  if (!email) return "AT";
   const local = email.split("@")[0] ?? "";
   const parts = local.split(/[._-]+/).filter(Boolean);
   const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : local.slice(0, 2);
@@ -129,10 +129,10 @@ export function TopNav() {
       <div className="mx-auto grid w-full max-w-[1400px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 md:grid-cols-[1fr_auto_1fr] md:px-6">
         <Link href="/dashboard" className="flex items-center gap-2.5 justify-self-start">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ink)] ring-1 ring-white/10 font-mono text-xs font-bold text-[var(--ink-fg)]">
-            TT
+            AT
           </span>
           <span className="hidden leading-tight sm:block">
-            <span className="block text-sm font-semibold tracking-tight">TechThrive</span>
+            <span className="block text-sm font-semibold tracking-tight">ArsThrive</span>
             <span className="block text-[11px] text-[var(--muted)]">Workspace</span>
           </span>
         </Link>

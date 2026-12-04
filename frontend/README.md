@@ -1,6 +1,6 @@
-# TechThrive Dashboard — Frontend
+# ArsThrive Dashboard — Frontend
 
-Next.js 16 app for the TechThrive unified workspace.
+Next.js 16 app for the ArsThrive unified workspace.
 
 ## Stack
 

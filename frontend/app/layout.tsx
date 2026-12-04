@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TechThrive Dashboard",
+  title: "ArsThrive Dashboard",
   description: "Unified workspace for projects, kanban, and more.",
   icons: {
     icon: "/favicon.ico",

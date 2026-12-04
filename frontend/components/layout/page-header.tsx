@@ -18,7 +18,7 @@ export function PageHeader({ title, description, actions, back, tags }: PageHead
     <header className={`${PAGE_CONTAINER} pb-5 pt-6`}>
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
         <Link href="/dashboard" className="transition-colors hover:text-[var(--foreground)]">
-          TechThrive
+          ArsThrive
         </Link>
         <span className="text-[var(--muted-light)]">/</span>
         {back && (

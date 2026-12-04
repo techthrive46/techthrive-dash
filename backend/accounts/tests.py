@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import override_settings
@@ -45,6 +47,7 @@ class SignUpApprovalTests(APITestCase):
         response = self.login()
         self.assertEqual(response.status_code, 401)
         self.assertIn("waiting for an admin", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "account_pending")
 
     def test_wrong_password_does_not_reveal_the_account(self):
         self.register()
@@ -125,3 +128,143 @@ class GrantAdminCommandTests(APITestCase):
         call_command("grant_admin", "lead@example.com", "--revoke", stdout=None)
         user.refresh_from_db()
         self.assertFalse(user.is_staff)
+
+
+GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com"
+
+
+def google_claims(sub="google-123", email="new@example.com", email_verified=True):
+    return {"sub": sub, "email": email, "email_verified": email_verified, "aud": GOOGLE_CLIENT_ID}
+
+
+@override_settings(ALLOW_REGISTRATION=True, GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID)
+class GoogleSignInTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("admin@techthrivehq.com", PASSWORD, is_staff=True)
+        patcher = mock.patch("google.oauth2.id_token.verify_oauth2_token")
+        self.verify = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.verify.return_value = google_claims()
+
+    def sign_in(self, **claims):
+        if claims:
+            self.verify.return_value = google_claims(**claims)
+        return self.client.post("/api/auth/google/", {"credential": "id-token"})
+
+    def registration_notifications(self):
+        return Notification.objects.filter(kind=Notification.Kind.USER_REGISTERED)
+
+    def test_checks_the_token_was_issued_for_our_client(self):
+        self.sign_in()
+        self.assertEqual(self.verify.call_args.kwargs["audience"], GOOGLE_CLIENT_ID)
+        self.assertEqual(self.verify.call_args.args[0], "id-token")
+
+    def test_new_google_user_waits_for_approval_and_admins_hear_once(self):
+        response = self.sign_in()
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("waiting for an admin", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "account_pending")
+
+        user = User.objects.get(email="new@example.com")
+        self.assertEqual(user.status, User.Status.PENDING)
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.google_sub, "google-123")
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual([n.recipient for n in self.registration_notifications()], [self.admin])
+
+        # Trying again doesn't create a second account or notify again.
+        self.assertEqual(self.sign_in().status_code, 403)
+        self.assertEqual(User.objects.filter(email="new@example.com").count(), 1)
+        self.assertEqual(self.registration_notifications().count(), 1)
+
+    def test_approved_google_user_gets_tokens(self):
+        self.sign_in()
+        User.objects.filter(email="new@example.com").update(status=User.Status.APPROVED, is_active=True)
+        response = self.sign_in()
+        self.assertEqual(response.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
+        self.assertEqual(self.client.get("/api/auth/me/").json()["email"], "new@example.com")
+
+    def test_rejected_google_user_is_told(self):
+        self.sign_in()
+        User.objects.filter(email="new@example.com").update(status=User.Status.REJECTED)
+        response = self.sign_in()
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("wasn't approved", response.json()["detail"])
+        self.assertEqual(response.json()["code"], "account_rejected")
+
+    def test_links_an_existing_password_account_by_verified_email(self):
+        teammate = User.objects.create_user("teammate@example.com", PASSWORD)
+        response = self.sign_in(sub="google-tm", email="Teammate@Example.com")
+        self.assertEqual(response.status_code, 200)
+        teammate.refresh_from_db()
+        self.assertEqual(teammate.google_sub, "google-tm")
+        self.assertTrue(teammate.check_password(PASSWORD))
+        self.assertEqual(User.objects.filter(email__iexact="teammate@example.com").count(), 1)
+
+    def test_linking_keeps_a_pending_account_pending(self):
+        self.client.post("/api/auth/register/", {"email": "new@example.com", "password": PASSWORD})
+        self.assertEqual(self.sign_in().status_code, 403)
+        self.assertEqual(self.registration_notifications().count(), 1)
+
+    def test_matches_by_google_account_after_its_email_changes(self):
+        user = User.objects.create_user("old@example.com", PASSWORD, google_sub="google-123")
+        response = self.sign_in(email="renamed@example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(email="renamed@example.com").exists())
+        self.assertEqual(User.objects.get(google_sub="google-123"), user)
+
+    def test_email_linked_to_another_google_account_is_refused(self):
+        User.objects.create_user("new@example.com", PASSWORD, google_sub="someone-else")
+        self.assertEqual(self.sign_in().status_code, 403)
+
+    def test_unverified_email_is_refused(self):
+        response = self.sign_in(email_verified=False)
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(User.objects.filter(email="new@example.com").exists())
+
+    def test_invalid_token_is_refused(self):
+        self.verify.side_effect = ValueError("Token has wrong audience")
+        response = self.sign_in()
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(User.objects.filter(email="new@example.com").exists())
+
+    def test_closed_registration_still_lets_existing_accounts_in(self):
+        User.objects.create_user("teammate@example.com", PASSWORD)
+        with override_settings(ALLOW_REGISTRATION=False):
+            self.assertEqual(self.sign_in().status_code, 403)
+            self.assertFalse(User.objects.filter(email="new@example.com").exists())
+            self.assertEqual(self.sign_in(email="teammate@example.com").status_code, 200)
+
+    def test_off_without_a_client_id(self):
+        with override_settings(GOOGLE_CLIENT_ID=""):
+            self.assertEqual(self.sign_in().status_code, 404)
+        self.verify.assert_not_called()
+
+    def test_stale_bearer_token_does_not_block_sign_in(self):
+        User.objects.create_user("new@example.com", PASSWORD)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer expired-garbage")
+        self.assertEqual(self.sign_in().status_code, 200)
+
+    def test_users_page_shows_how_each_account_signs_in(self):
+        User.objects.create_user("both@example.com", PASSWORD, google_sub="g-both")
+        User.objects.create_user("google@example.com", None, google_sub="g-only")
+        self.client.force_authenticate(self.admin)
+        methods = {
+            u["email"]: u["auth_methods"]
+            for u in self.client.get("/api/auth/admin/users/").json()["results"]
+        }
+        self.assertEqual(methods["both@example.com"], ["password", "google"])
+        self.assertEqual(methods["google@example.com"], ["google"])
+        self.assertEqual(methods["admin@techthrivehq.com"], ["password"])
+
+
+@override_settings(ALLOW_REGISTRATION=False, GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID)
+class FirstGoogleAccountTests(APITestCase):
+    @mock.patch("google.oauth2.id_token.verify_oauth2_token", return_value=google_claims(email="founder@example.com"))
+    def test_first_account_on_an_empty_workspace_is_the_admin(self, _verify):
+        response = self.client.post("/api/auth/google/", {"credential": "id-token"})
+        self.assertEqual(response.status_code, 200)
+        user = User.objects.get(email="founder@example.com")
+        self.assertTrue(user.is_staff)
+        self.assertEqual(user.status, User.Status.APPROVED)
