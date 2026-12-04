@@ -1,6 +1,8 @@
 import uuid
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.http import Http404
 from django.db.models import Case, Count, IntegerField, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -13,6 +15,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import (
     CurrentUserSerializer,
     EmailTokenObtainPairSerializer,
+    GoogleLoginSerializer,
     ManagedUserSerializer,
     RegisterSerializer,
     ReviewUserSerializer,
@@ -30,6 +33,25 @@ class RegisterView(generics.CreateAPIView):
 class LoginView(TokenObtainPairView):
     serializer_class = EmailTokenObtainPairSerializer
     permission_classes = [permissions.AllowAny]
+
+
+class GoogleLoginView(APIView):
+    """`POST {"credential": <Google ID token>}`: sign in or sign up with Google.
+
+    Off (404) unless GOOGLE_CLIENT_ID is set. With no authenticators, every
+    refusal is a 403, never a 401, so the client doesn't try to refresh a
+    token, and a stale Authorization header can't get in the way.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            raise Http404
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.validated_data)
 
 
 class MeView(generics.RetrieveAPIView):

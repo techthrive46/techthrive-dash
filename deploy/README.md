@@ -67,6 +67,18 @@ You need: Docker running, the AWS CLI with a `techthrive` profile (`aws configur
 
    (Or edit it in the Lambda console: Configuration → Environment variables.) With sign-ups closed, only the very first user can register on an empty database.
 
+## Sign in with Google
+
+Optional. People can sign in or sign up with Google as well as with a password. A new Google sign-up goes through the same approval queue as any other. If a Google account's verified email matches an existing account, the two are linked and that account keeps its approval status.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), open **Create credentials → OAuth client ID** and choose type **Web application**. If asked, set up the OAuth consent screen first (External, app name, support email).
+2. Under **Authorized JavaScript origins**, add the production frontend origin (e.g. `https://techthrive-dash.vercel.app`) and `http://localhost:3000`. No redirect URI is needed.
+3. Put the client ID in both places. It's public, not a secret.
+   - **Vercel**: add `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, then redeploy.
+   - **Lambda**: add `GOOGLE_CLIENT_ID` (Configuration → Environment variables, or with the same `update-function-configuration` command as `ALLOW_REGISTRATION` above).
+
+Google doesn't accept wildcard origins, so the button won't work on Vercel preview URLs. Password sign-in still works there. Leave either variable unset to turn Google sign-in off.
+
 ## Realtime notifications
 
 Notifications (assignments, comments, @mentions, status changes, project membership) are always saved and listed over the normal API. A WebSocket only tells the browser that a new one arrived, so it shows up immediately instead of on the next refresh.

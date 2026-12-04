@@ -24,6 +24,8 @@ if not SECRET_KEY:
     SECRET_KEY = "django-insecure-dev-key"
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 ALLOW_REGISTRATION = env("ALLOW_REGISTRATION")
+# OAuth client ID for "Sign in with Google". Empty turns Google sign-in off.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
