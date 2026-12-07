@@ -6,11 +6,12 @@ import type { ReactNode } from "react";
 
 interface CanvasCardProps {
   canvas: CanvasListItem;
+  showOwner?: boolean;
   /** Extra controls, pinned to the corner of the card. */
   actions?: ReactNode;
 }
 
-export function CanvasCard({ canvas, actions }: CanvasCardProps) {
+export function CanvasCard({ canvas, showOwner = false, actions }: CanvasCardProps) {
   return (
     <div className="panel group relative h-full transition-colors hover:border-[var(--border-strong)]">
       <Link href={`/canvas/${canvas.id}`} className="block">
@@ -30,6 +31,7 @@ export function CanvasCard({ canvas, actions }: CanvasCardProps) {
         <div className="px-4 pb-4 pt-3">
           <p className="truncate pr-7 text-sm font-semibold text-[var(--foreground)]">{canvas.title}</p>
           <p className="mt-1 truncate text-[11px] text-[var(--muted)]">
+            {showOwner ? `${canvas.owner.email} · ` : ""}
             {canvas.project_name ? `${canvas.project_name} · ` : ""}
             Edited {formatDate(canvas.updated_at)}
           </p>

@@ -3,6 +3,7 @@
 import { StatTile } from "@/components/dashboard/stat-tile";
 import { ProjectsIcon } from "@/components/icons/nav-icons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/layout/page-header";
+import { ScopeToggle, useListScope } from "@/components/layout/scope-toggle";
 import { FadeIn } from "@/components/motion/fade-in";
 import { PROJECT_STATUS_META, ProjectCard, isProjectOverdue } from "@/components/projects/project-card";
 import { ProjectForm } from "@/components/projects/project-form";
@@ -23,7 +24,8 @@ const FILTERS: StatusFilter[] = ["all", "active", "planning", "on_hold", "comple
 
 export default function ProjectsPage() {
   const queryClient = useQueryClient();
-  const { data: projects = [], isPending: loading } = useProjects();
+  const scope = useListScope();
+  const { data: projects = [], isPending: loading } = useProjects(scope);
   const { data: boards = [] } = useBoards();
   const [modalOpen, setModalOpen] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
@@ -41,7 +43,7 @@ export default function ProjectsPage() {
     // Linking a board changes that board's linked projects too.
     void queryClient.invalidateQueries({ queryKey: queryKeys.boards.all, refetchType: "none" });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: "none" });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.projects.lists() });
   }
 
   const stats = useMemo(() => {
@@ -64,6 +66,7 @@ export default function ProjectsPage() {
     <>
       <PageHeader
         title="Projects"
+        tags={<ScopeToggle />}
         description="Track lifecycles and milestones, and link boards to your work."
         actions={<Button onClick={() => setModalOpen(true)}>+ New project</Button>}
       />
@@ -182,6 +185,7 @@ export default function ProjectsPage() {
                     key={project.id}
                     project={project}
                     index={index}
+                    showOwner={scope === "all"}
                     onShare={setSharing}
                   />
                 ))}

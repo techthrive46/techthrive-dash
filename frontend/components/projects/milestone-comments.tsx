@@ -15,6 +15,7 @@ interface MilestoneCommentsProps {
   currentUser: User | null;
   /** People who can be @mentioned. */
   mentionCandidates?: User[];
+  readOnly?: boolean;
 }
 
 export function MilestoneComments({
@@ -22,6 +23,7 @@ export function MilestoneComments({
   milestoneId,
   currentUser,
   mentionCandidates,
+  readOnly = false,
 }: MilestoneCommentsProps) {
   const queryClient = useQueryClient();
   const commentsKey = queryKeys.projects.milestoneComments(projectId, milestoneId);
@@ -77,7 +79,7 @@ export function MilestoneComments({
                     {formatDateTime(comment.created_at)}
                   </p>
                 </div>
-                {currentUser?.id === comment.user.id && (
+                {!readOnly && currentUser?.id === comment.user.id && (
                   <Button
                     variant="ghost"
                     onClick={() => handleDelete(comment.id)}
@@ -92,24 +94,26 @@ export function MilestoneComments({
         </ul>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-2">
-        <MarkdownEditor
-          value={body}
-          onChange={setBody}
-          onSubmit={() => void submitComment()}
-          placeholder="Write a comment... (@ to mention)"
-          aria-label="Write a comment"
-          mentionCandidates={mentionCandidates}
-          className="[&_.md-content]:min-h-[3rem]"
-        />
-        <Button
-          type="submit"
-          className="px-3 py-1.5 text-xs"
-          disabled={submitting || !body.trim()}
-        >
-          Post comment
-        </Button>
-      </form>
+      {!readOnly && (
+        <form onSubmit={handleSubmit} className="space-y-2">
+          <MarkdownEditor
+            value={body}
+            onChange={setBody}
+            onSubmit={() => void submitComment()}
+            placeholder="Write a comment... (@ to mention)"
+            aria-label="Write a comment"
+            mentionCandidates={mentionCandidates}
+            className="[&_.md-content]:min-h-[3rem]"
+          />
+          <Button
+            type="submit"
+            className="px-3 py-1.5 text-xs"
+            disabled={submitting || !body.trim()}
+          >
+            Post comment
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

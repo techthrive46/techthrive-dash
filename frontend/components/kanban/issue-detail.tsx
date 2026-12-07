@@ -40,6 +40,8 @@ interface IssueDetailProps {
   /** Projects linked to this board; its tickets are their milestones. */
   linkedProjects: LinkedProject[];
   currentUser: User | null;
+  /** An admin viewing a board they aren't on. */
+  readOnly?: boolean;
   onClose: () => void;
   onUpdate: (patch: CardPatch) => Promise<void>;
   onDelete?: () => void;
@@ -135,12 +137,14 @@ function MarkdownSection({
   value,
   placeholder,
   mentionCandidates,
+  readOnly,
   onSave,
 }: {
   title: string;
   value: string;
   placeholder: string;
   mentionCandidates: User[];
+  readOnly: boolean;
   onSave: (markdown: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -164,7 +168,15 @@ function MarkdownSection({
   return (
     <section>
       <SectionHeading title={title} />
-      {editing ? (
+      {readOnly ? (
+        <div className="mt-2 px-2 py-2">
+          {value ? (
+            <MarkdownView value={value} className="text-[var(--foreground)]" />
+          ) : (
+            <p className="text-sm text-[var(--muted-light)]">None</p>
+          )}
+        </div>
+      ) : editing ? (
         <div className="mt-2 space-y-2">
           <MarkdownEditor
             autoFocus
@@ -501,11 +513,13 @@ function Comments({
   cardId,
   currentUser,
   mentionCandidates,
+  readOnly,
   onCountChange,
 }: {
   cardId: string;
   currentUser: User | null;
   mentionCandidates: User[];
+  readOnly: boolean;
   onCountChange: (count: number) => void;
 }) {
   const queryClient = useQueryClient();
@@ -544,30 +558,32 @@ function Comments({
   return (
     <section>
       <h3 className="text-sm font-semibold text-[var(--foreground)]">Comments</h3>
-      <form onSubmit={handleSubmit} className="mt-3 flex gap-3">
-        <Avatar email={currentUser?.email ?? null} size={30} />
-        <div className="flex-1 space-y-2">
-          <MarkdownEditor
-            value={body}
-            onChange={setBody}
-            placeholder="Add a comment... (@ to mention)"
-            aria-label="Add a comment"
-            mentionCandidates={mentionCandidates}
-            onSubmit={() => void submitComment()}
-          />
-          {body.trim() && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={posting} className="px-3 py-1.5 text-xs">
-                Save
-              </Button>
-              <Button variant="ghost" onClick={() => setBody("")} className="px-3 py-1.5 text-xs">
-                Cancel
-              </Button>
-              <MarkdownHint />
-            </div>
-          )}
-        </div>
-      </form>
+      {!readOnly && (
+        <form onSubmit={handleSubmit} className="mt-3 flex gap-3">
+          <Avatar email={currentUser?.email ?? null} size={30} />
+          <div className="flex-1 space-y-2">
+            <MarkdownEditor
+              value={body}
+              onChange={setBody}
+              placeholder="Add a comment... (@ to mention)"
+              aria-label="Add a comment"
+              mentionCandidates={mentionCandidates}
+              onSubmit={() => void submitComment()}
+            />
+            {body.trim() && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={posting} className="px-3 py-1.5 text-xs">
+                  Save
+                </Button>
+                <Button variant="ghost" onClick={() => setBody("")} className="px-3 py-1.5 text-xs">
+                  Cancel
+                </Button>
+                <MarkdownHint />
+              </div>
+            )}
+          </div>
+        </form>
+      )}
 
       {loading ? (
         <p className="mt-4 text-xs text-[var(--muted)]">Loading comments...</p>
@@ -582,7 +598,7 @@ function Comments({
                   <span className="ml-2 text-[var(--muted)]">{formatDateTime(comment.created_at)}</span>
                 </p>
                 <MarkdownView value={comment.body} className="mt-1 text-[var(--foreground)]" />
-                {currentUser?.id === comment.user.id && (
+                {!readOnly && currentUser?.id === comment.user.id && (
                   <button
                     type="button"
                     onClick={() => handleDelete(comment.id)}
@@ -607,6 +623,7 @@ export function IssueDetail({
   members,
   linkedProjects,
   currentUser,
+  readOnly = false,
   onClose,
   onUpdate,
   onDelete,
@@ -722,7 +739,8 @@ export function IssueDetail({
           <p className="mx-5 mt-3 rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</p>
         )}
 
-        <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_300px] md:gap-8">
+        {/* Disabling the fieldset disables every field in it. */}
+        <fieldset disabled={readOnly} className="grid min-w-0 gap-6 p-5 md:grid-cols-[minmax(0,1fr)_300px] md:gap-8">
           {/* Main column */}
           <div className="min-w-0 space-y-6">
             <textarea
@@ -752,6 +770,7 @@ export function IssueDetail({
               value={card.requirements}
               placeholder="Functional and technical expectations..."
               mentionCandidates={mentionCandidates}
+              readOnly={readOnly}
               onSave={(requirements) => save({ requirements })}
             />
 
@@ -780,6 +799,7 @@ export function IssueDetail({
               value={card.description}
               placeholder="Add notes... (@ to mention)"
               mentionCandidates={mentionCandidates}
+              readOnly={readOnly}
               onSave={(description) => save({ description })}
             />
 
@@ -787,6 +807,7 @@ export function IssueDetail({
               cardId={card.id}
               currentUser={currentUser}
               mentionCandidates={mentionCandidates}
+              readOnly={readOnly}
               onCountChange={onCommentCountChange}
             />
           </div>
@@ -926,7 +947,7 @@ export function IssueDetail({
               <p>Updated {formatDateTime(card.updated_at)}</p>
             </div>
           </aside>
-        </div>
+        </fieldset>
       </motion.div>
     </div>
   );

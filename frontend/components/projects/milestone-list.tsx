@@ -22,6 +22,8 @@ interface MilestoneListProps {
   /** People who can be @mentioned in milestone comments. */
   mentionCandidates?: User[];
   boardLinked?: boolean;
+  /** Hides everything that changes the project. */
+  readOnly?: boolean;
   onCreate: (data: {
     title: string;
     target_date: string | null;
@@ -38,6 +40,7 @@ export function MilestoneList({
   currentUser,
   mentionCandidates,
   boardLinked = false,
+  readOnly = false,
   onCreate,
   onToggle,
   onDelete,
@@ -82,38 +85,40 @@ export function MilestoneList({
     <div className="space-y-5">
       {/* <MilestoneProgressFromList milestones={milestones} /> */}
 
-      <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
-        <Input
-          label="New milestone"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Milestone title"
-          className="min-w-[200px] flex-1"
-        />
-        <Input
-          label="Target date"
-          type="date"
-          value={targetDate}
-          onChange={(e) => setTargetDate(e.target.value)}
-        />
-        {phases.length > 0 && (
-          <Select
-            label="Phase"
-            value={phaseId}
-            onChange={(e) => setPhaseId(e.target.value)}
-          >
-            <option value="">No phase</option>
-            {phases.map((phase) => (
-              <option key={phase.id} value={phase.id}>
-                {phase.label}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Button type="submit" disabled={loading}>
-          Add
-        </Button>
-      </form>
+      {!readOnly && (
+        <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
+          <Input
+            label="New milestone"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Milestone title"
+            className="min-w-[200px] flex-1"
+          />
+          <Input
+            label="Target date"
+            type="date"
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+          />
+          {phases.length > 0 && (
+            <Select
+              label="Phase"
+              value={phaseId}
+              onChange={(e) => setPhaseId(e.target.value)}
+            >
+              <option value="">No phase</option>
+              {phases.map((phase) => (
+                <option key={phase.id} value={phase.id}>
+                  {phase.label}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Button type="submit" disabled={loading}>
+            Add
+          </Button>
+        </form>
+      )}
 
       <ul className="space-y-2">
         {milestones.length === 0 ? (
@@ -191,13 +196,15 @@ export function MilestoneList({
                     >
                       {commentsOpen ? "Hide comments" : "Comments"}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => onDelete(milestone.id)}
-                      className="text-red-600"
-                    >
-                      Delete
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => onDelete(milestone.id)}
+                        className="text-red-600"
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 </div>
                 {commentsOpen && (
@@ -207,6 +214,7 @@ export function MilestoneList({
                       milestoneId={milestone.id}
                       currentUser={currentUser}
                       mentionCandidates={mentionCandidates}
+                      readOnly={readOnly}
                     />
                   </div>
                 )}

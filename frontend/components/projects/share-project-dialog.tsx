@@ -24,7 +24,7 @@ export function ShareProjectDialog({
 
   function close() {
     // Member counts and the dashboard reflect who the project is shared with.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.projects.lists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: "none" });
     onClose();
   }

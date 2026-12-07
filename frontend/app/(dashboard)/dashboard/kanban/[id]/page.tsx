@@ -16,7 +16,7 @@ export default function KanbanBoardPage() {
     await api.deleteBoard(params.id);
     queryClient.removeQueries({ queryKey: queryKeys.boards.detail(params.id) });
     // Projects linked to this board lose their link.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.boards.list() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.boards.lists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
     router.push("/dashboard/kanban");

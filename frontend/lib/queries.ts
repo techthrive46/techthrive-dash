@@ -1,5 +1,5 @@
 import { ApiError, api } from "./api";
-import type { AnalyticsRange, SdlcPhaseKey, UserStatus } from "./types";
+import type { AnalyticsRange, ListScope, SdlcPhaseKey, UserStatus } from "./types";
 import {
   QueryClient,
   keepPreviousData,
@@ -23,7 +23,8 @@ export const queryKeys = {
   },
   projects: {
     all: ["projects"] as const,
-    list: () => [...queryKeys.projects.all, "list"] as const,
+    lists: () => [...queryKeys.projects.all, "list"] as const,
+    list: (scope: ListScope) => [...queryKeys.projects.lists(), scope] as const,
     detail: (id: string) => [...queryKeys.projects.all, "detail", id] as const,
     milestoneComments: (projectId: string, milestoneId: string) =>
       [...queryKeys.projects.all, "detail", projectId, "milestones", milestoneId, "comments"] as const,
@@ -32,21 +33,22 @@ export const queryKeys = {
   },
   boards: {
     all: ["boards"] as const,
-    list: () => [...queryKeys.boards.all, "list"] as const,
+    lists: () => [...queryKeys.boards.all, "list"] as const,
+    list: (scope: ListScope) => [...queryKeys.boards.lists(), scope] as const,
     detail: (id: string) => [...queryKeys.boards.all, "detail", id] as const,
     cardComments: (cardId: string) => [...queryKeys.boards.all, "cards", cardId, "comments"] as const,
   },
   docs: {
     all: ["docs"] as const,
     lists: () => [...queryKeys.docs.all, "list"] as const,
-    list: (query: string) => [...queryKeys.docs.lists(), query] as const,
+    list: (query: string, scope: ListScope) => [...queryKeys.docs.lists(), query, scope] as const,
     detail: (id: string) => [...queryKeys.docs.all, "detail", id] as const,
   },
   canvases: {
     all: ["canvases"] as const,
     lists: () => [...queryKeys.canvases.all, "list"] as const,
-    list: (query: string, project: string) =>
-      [...queryKeys.canvases.lists(), query, project] as const,
+    list: (query: string, project: string, scope: ListScope) =>
+      [...queryKeys.canvases.lists(), query, project, scope] as const,
     detail: (id: string) => [...queryKeys.canvases.all, "detail", id] as const,
   },
   analytics: {
@@ -127,8 +129,11 @@ export function useDashboardSummary() {
   });
 }
 
-export function useProjects() {
-  return useQuery({ queryKey: queryKeys.projects.list(), queryFn: api.getProjects });
+export function useProjects(scope: ListScope = "mine") {
+  return useQuery({
+    queryKey: queryKeys.projects.list(scope),
+    queryFn: () => api.getProjects(scope),
+  });
 }
 
 export function useProject(id: string) {
@@ -149,8 +154,11 @@ export function usePhaseUpdates(projectId: string, phaseKey: SdlcPhaseKey) {
   });
 }
 
-export function useBoards() {
-  return useQuery({ queryKey: queryKeys.boards.list(), queryFn: api.getBoards });
+export function useBoards(scope: ListScope = "mine") {
+  return useQuery({
+    queryKey: queryKeys.boards.list(scope),
+    queryFn: () => api.getBoards(scope),
+  });
 }
 
 export function useBoard(id: string) {
@@ -164,19 +172,19 @@ export function useCardComments(cardId: string) {
   });
 }
 
-export function useDocs(query: string) {
+export function useDocs(query: string, scope: ListScope = "mine") {
   return useQuery({
-    queryKey: queryKeys.docs.list(query),
-    queryFn: () => api.getDocs(query),
+    queryKey: queryKeys.docs.list(query, scope),
+    queryFn: () => api.getDocs(query, scope),
     // Keep showing the previous results while a new search loads.
     placeholderData: keepPreviousData,
   });
 }
 
-export function useCanvases(query = "", project = "") {
+export function useCanvases(query = "", project = "", scope: ListScope = "mine") {
   return useQuery({
-    queryKey: queryKeys.canvases.list(query, project),
-    queryFn: () => api.getCanvases(query, project),
+    queryKey: queryKeys.canvases.list(query, project, scope),
+    queryFn: () => api.getCanvases(query, project, scope),
     // Keep showing the previous results while a new search loads.
     placeholderData: keepPreviousData,
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { CanvasIcon, ProjectsIcon } from "@/components/icons/nav-icons";
+import { ViewOnlyBadge } from "@/components/layout/view-only-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,6 +92,8 @@ async function renderThumbnail(scene: CanvasScene): Promise<string | undefined> 
 
 export function CanvasEditor({ canvas }: { canvas: Canvas }) {
   const router = useRouter();
+  // An admin viewing a canvas that isn't shared with them.
+  const readOnly = canvas.can_edit === false;
   const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -173,7 +176,7 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
 
   const handleChange = useCallback<HandleChange>(
     (elements, appState) => {
-      if (appState.isLoading) return;
+      if (readOnly || appState.isLoading) return;
 
       // Images can arrive by paste, drop or a loaded file, so catch them here.
       const live = getNonDeletedElements(elements);
@@ -202,7 +205,7 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
         scene_text: getTextFromElements(live),
       });
     },
-    [queue],
+    [queue, readOnly],
   );
 
   // Flush on unmount (e.g. navigating back to the canvas list).
@@ -266,18 +269,22 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
     () => (
       <>
         <MainMenu>
-          <MainMenu.DefaultItems.LoadScene />
+          {!readOnly && <MainMenu.DefaultItems.LoadScene />}
           <MainMenu.DefaultItems.Export />
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.SearchMenu />
           <MainMenu.DefaultItems.CommandPalette />
           <MainMenu.DefaultItems.Help />
-          <MainMenu.DefaultItems.ClearCanvas />
+          {!readOnly && <MainMenu.DefaultItems.ClearCanvas />}
           <MainMenu.Item onSelect={() => setTheme(isDark ? "light" : "dark")}>
             {isDark ? "Light mode" : "Dark mode"}
           </MainMenu.Item>
-          <MainMenu.Separator />
-          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          {!readOnly && (
+            <>
+              <MainMenu.Separator />
+              <MainMenu.DefaultItems.ChangeCanvasBackground />
+            </>
+          )}
         </MainMenu>
         <WelcomeScreen>
           <WelcomeScreen.Hints.ToolbarHint />
@@ -306,7 +313,7 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
         </WelcomeScreen>
       </>
     ),
-    [isDark, setTheme],
+    [isDark, readOnly, setTheme],
   );
 
   const optionsMenu = (
@@ -404,12 +411,13 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
           </Link>
           <input
             value={title}
+            readOnly={readOnly}
             onChange={(e) => {
               setTitle(e.target.value);
               queue({ title: e.target.value });
             }}
             onBlur={() => {
-              if (!title.trim()) setTitle("Untitled canvas");
+              if (!readOnly && !title.trim()) setTitle("Untitled canvas");
               void flush();
             }}
             aria-label="Canvas title"
@@ -417,15 +425,19 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
             maxLength={255}
             className="min-w-20 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-medium text-[var(--foreground)] outline-none [field-sizing:content] hover:bg-[var(--surface-hover)] focus:border-[var(--accent)] xl:max-w-44 xl:flex-none 2xl:max-w-64"
           />
-          <span
-            role="status"
-            aria-live="polite"
-            className="ml-1 flex shrink-0 items-center gap-1.5 text-xs text-[var(--muted)]"
-            title={status === "saved" ? `Last saved ${new Date(lastSavedAt).toLocaleString()}` : undefined}
-          >
-            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", statusStyle.dot)} />
-            {statusStyle.label}
-          </span>
+          {readOnly ? (
+            <ViewOnlyBadge owner={canvas.owner} />
+          ) : (
+            <span
+              role="status"
+              aria-live="polite"
+              className="ml-1 flex shrink-0 items-center gap-1.5 text-xs text-[var(--muted)]"
+              title={status === "saved" ? `Last saved ${new Date(lastSavedAt).toLocaleString()}` : undefined}
+            >
+              <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", statusStyle.dot)} />
+              {statusStyle.label}
+            </span>
+          )}
           <div className="ml-auto md:hidden">{optionsMenu}</div>
         </div>
 
@@ -434,6 +446,7 @@ export function CanvasEditor({ canvas }: { canvas: Canvas }) {
             excalidrawAPI={handleExcalidrawApi}
             initialData={initialData}
             onChange={handleChange}
+            viewModeEnabled={readOnly}
             theme={isDark ? "dark" : "light"}
             name={title || "Untitled canvas"}
             UIOptions={UI_OPTIONS}

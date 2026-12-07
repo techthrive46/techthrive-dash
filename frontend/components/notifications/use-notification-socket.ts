@@ -143,8 +143,8 @@ function refreshAffectedData(queryClient: QueryClient, notification: AppNotifica
   }
   if (notification.kind === "project_added" || notification.kind === "project_removed") {
     // A project (and maybe its board) appeared or disappeared for this user.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.boards.list() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.projects.lists() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.boards.lists() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
   }
   if (notification.kind === "user_registered") {

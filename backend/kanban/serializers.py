@@ -252,6 +252,7 @@ class BoardListSerializer(BoardAccessFields, serializers.ModelSerializer):
 
 class BoardDetailSerializer(BoardAccessFields, serializers.ModelSerializer):
     columns = ColumnSerializer(many=True, read_only=True)
+    can_edit = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
     project_id = serializers.UUIDField(source="project.id", read_only=True, allow_null=True)
     linked_projects = LinkedProjectSerializer(many=True, read_only=True)
@@ -267,12 +268,18 @@ class BoardDetailSerializer(BoardAccessFields, serializers.ModelSerializer):
             "linked_projects",
             "owner",
             "is_owner",
+            "can_edit",
             "members",
             "columns",
             "created_at",
             "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
+
+    def get_can_edit(self, board):
+        """False when an admin is looking at someone else's work."""
+        user = self.context["request"].user
+        return accessible_boards(user).filter(pk=board.pk).exists()
 
     def get_members(self, board):
         """Everyone who can be assigned issues on this board, owner included."""

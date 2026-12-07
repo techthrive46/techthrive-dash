@@ -4,6 +4,7 @@ import { CanvasCard } from "@/components/canvas/canvas-card";
 import { CanvasIcon } from "@/components/icons/nav-icons";
 import { SearchIcon } from "@/components/kanban/jira-icons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/layout/page-header";
+import { ScopeToggle, useListScope } from "@/components/layout/scope-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,10 +28,13 @@ export default function CanvasHomePage() {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [project, setProject] = useState("");
+  const scope = useListScope();
+  // Each scope lists different projects, so a pick only applies to its own.
+  const [projectPick, setProjectPick] = useState({ scope, id: "" });
+  const project = projectPick.scope === scope ? projectPick.id : "";
   const [creating, setCreating] = useState(false);
-  const { data: canvases = null } = useCanvases(searchTerm, project);
-  const { data: projects = [] } = useProjects();
+  const { data: canvases = null } = useCanvases(searchTerm, project, scope);
+  const { data: projects = [] } = useProjects(scope);
 
   // Only send a search once typing pauses; clearing the box applies at once.
   useEffect(() => {
@@ -41,7 +45,10 @@ export default function CanvasHomePage() {
   async function handleCreate() {
     setCreating(true);
     try {
-      const canvas = await api.createCanvas(project ? { project } : {});
+      const canvas = await api.createCanvas(
+        // Other people's projects are view-only, so only pre-link your own.
+        project && scope === "mine" ? { project } : {},
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.canvases.lists() });
       router.push(`/canvas/${canvas.id}`);
     } catch {
@@ -64,12 +71,13 @@ export default function CanvasHomePage() {
     <>
       <PageHeader
         title="Canvas"
+        tags={<ScopeToggle />}
         description="Sketch architectures, mind maps and flows."
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
               value={project}
-              onChange={(e) => setProject(e.target.value)}
+              onChange={(e) => setProjectPick({ scope, id: e.target.value })}
               aria-label="Filter by project"
               className="h-10 max-w-48 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm text-[var(--foreground)] outline-none focus:border-[var(--border-strong)]"
             >
@@ -133,6 +141,7 @@ export default function CanvasHomePage() {
                 >
                   <CanvasCard
                     canvas={canvas}
+                    showOwner={scope === "all" && !canvas.is_owner}
                     actions={
                       <DropdownMenu>
                         <DropdownMenuTrigger variant="ghost" aria-label={`Options for ${canvas.title}`} />

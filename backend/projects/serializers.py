@@ -98,6 +98,7 @@ CURRENT_PHASE_CHOICES = [
 
 
 class ProjectSerializer(ProjectAccessFields, serializers.ModelSerializer):
+    can_edit = serializers.SerializerMethodField()
     members = UserSerializer(many=True, read_only=True)
     current_phase = serializers.ChoiceField(choices=CURRENT_PHASE_CHOICES, required=False)
     milestones = MilestoneSerializer(many=True, read_only=True)
@@ -119,6 +120,7 @@ class ProjectSerializer(ProjectAccessFields, serializers.ModelSerializer):
             "board_title",
             "owner",
             "is_owner",
+            "can_edit",
             "members",
             "phases",
             "milestones",
@@ -126,6 +128,13 @@ class ProjectSerializer(ProjectAccessFields, serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "status", "created_at", "updated_at")
+
+    def get_can_edit(self, project):
+        """False when an admin is looking at someone else's work."""
+        from .access import accessible_projects
+
+        user = self.context["request"].user
+        return accessible_projects(user).filter(pk=project.pk).exists()
 
     def validate_board(self, board):
         user = self.context["request"].user

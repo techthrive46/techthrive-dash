@@ -6,7 +6,7 @@ from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
-from projects.access import accessible_projects
+from projects.access import accessible_canvases, accessible_projects
 
 from .models import Canvas
 
@@ -33,6 +33,7 @@ class CanvasAccessFields(serializers.Serializer):
 
 
 class CanvasSerializer(CanvasAccessFields, serializers.ModelSerializer):
+    can_edit = serializers.SerializerMethodField()
     base_version = serializers.IntegerField(write_only=True, required=False)
 
     class Meta:
@@ -44,6 +45,7 @@ class CanvasSerializer(CanvasAccessFields, serializers.ModelSerializer):
             "project_name",
             "owner",
             "is_owner",
+            "can_edit",
             "scene",
             "scene_text",
             "thumbnail",
@@ -55,6 +57,11 @@ class CanvasSerializer(CanvasAccessFields, serializers.ModelSerializer):
         read_only_fields = ("id", "version", "created_at", "updated_at")
         # Clearing the title box must not fail the autosave; see validate_title.
         extra_kwargs = {"title": {"allow_blank": True}}
+
+    def get_can_edit(self, canvas):
+        """False when an admin is looking at someone else's work."""
+        user = self.context["request"].user
+        return accessible_canvases(user).filter(pk=canvas.pk).exists()
 
     def validate_title(self, value):
         return value.strip() or "Untitled canvas"
