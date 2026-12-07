@@ -4,6 +4,7 @@ import { Sparkline } from "@/components/dashboard/sparkline";
 import { StatTile } from "@/components/dashboard/stat-tile";
 import { KanbanIcon, ProjectsIcon } from "@/components/icons/nav-icons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/layout/page-header";
+import { ScopeToggle, useListScope } from "@/components/layout/scope-toggle";
 import { FadeIn } from "@/components/motion/fade-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 
-function BoardCard({ board, index }: { board: Board; index: number }) {
+function BoardCard({ board, index, showOwner }: { board: Board; index: number; showOwner: boolean }) {
   const columns = board.column_count ?? 0;
   const cards = board.card_count ?? 0;
   const linked = board.linked_projects ?? [];
@@ -46,9 +47,11 @@ function BoardCard({ board, index }: { board: Board; index: number }) {
           {board.is_owner === false && (
             <span
               className="chip shrink-0 py-0.5 text-[11px]"
-              title={`Shared by ${board.owner?.email ?? "another user"}`}
+              title={`${showOwner ? "Owned" : "Shared"} by ${board.owner?.email ?? "another user"}`}
             >
-              Shared
+              <span className="block max-w-36 truncate">
+                {showOwner ? board.owner?.email : "Shared"}
+              </span>
             </span>
           )}
         </div>
@@ -101,7 +104,8 @@ function BoardCard({ board, index }: { board: Board; index: number }) {
 
 export default function KanbanListPage() {
   const queryClient = useQueryClient();
-  const { data: boards = [], isPending: loading } = useBoards();
+  const scope = useListScope();
+  const { data: boards = [], isPending: loading } = useBoards(scope);
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
@@ -115,7 +119,7 @@ export default function KanbanListPage() {
       setTitle("");
       setModalOpen(false);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.boards.list() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards.lists() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
       ]);
     } finally {
@@ -137,6 +141,7 @@ export default function KanbanListPage() {
     <>
       <PageHeader
         title="Kanban"
+        tags={<ScopeToggle />}
         description="Organize work with drag-and-drop boards."
         actions={<Button onClick={() => setModalOpen(true)}>+ New board</Button>}
       />
@@ -226,7 +231,7 @@ export default function KanbanListPage() {
             </div>
             <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {boards.map((board, index) => (
-                <BoardCard key={board.id} board={board} index={index} />
+                <BoardCard key={board.id} board={board} index={index} showOwner={scope === "all"} />
               ))}
             </div>
           </>

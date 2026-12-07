@@ -2,6 +2,7 @@
 
 import { ProjectCanvases } from "@/components/canvas/project-canvases";
 import { PageHeader } from "@/components/layout/page-header";
+import { ViewOnlyBadge } from "@/components/layout/view-only-badge";
 import { MilestoneList } from "@/components/projects/milestone-list";
 import { PhasePanel } from "@/components/projects/phase-panel";
 import { ProjectMembers } from "@/components/projects/project-members";
@@ -78,7 +79,7 @@ export default function ProjectDetailPage() {
   // the projects list and dashboard, so mark those stale too, without
   // refetching them now. Only the project itself is refetched.
   function markRelatedStale() {
-    for (const queryKey of [queryKeys.projects.list(), queryKeys.boards.all, queryKeys.dashboard]) {
+    for (const queryKey of [queryKeys.projects.lists(), queryKeys.boards.all, queryKeys.dashboard]) {
       void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
     }
   }
@@ -177,6 +178,8 @@ export default function ProjectDetailPage() {
   const mentionCandidates = [project.owner, ...(project.members ?? [])].filter(
     (user): user is User => Boolean(user) && user?.id !== currentUser?.id,
   );
+  // An admin viewing a project they aren't on.
+  const readOnly = project.can_edit === false;
   const milestones = project.milestones ?? [];
   const selectedPhase = phases.find((phase) => phase.key === selectedPhaseKey) ?? null;
   const overdue =
@@ -199,7 +202,9 @@ export default function ProjectDetailPage() {
         <DropdownMenu>
           <DropdownMenuTrigger aria-label="Project actions" />
           <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit project</DropdownMenuItem>
+            {!readOnly && (
+              <DropdownMenuItem onClick={() => setEditOpen(true)}>Edit project</DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => setMilestonesOpen(true)}>
               Milestones ({milestones.length})
             </DropdownMenuItem>
@@ -226,6 +231,11 @@ export default function ProjectDetailPage() {
       <h1 className="mt-2 text-center text-4xl font-black tracking-tight text-[var(--foreground)] md:text-5xl">
         {project.name}
       </h1>
+      {readOnly && (
+        <div className="mt-3 text-center">
+          <ViewOnlyBadge owner={project.owner} />
+        </div>
+      )}
 
       <LayoutGroup>
         <div className="mt-8 flex flex-col items-center gap-8 xl:flex-row xl:items-start xl:justify-center xl:gap-10">
@@ -299,6 +309,7 @@ export default function ProjectDetailPage() {
                       )}
                       currentUser={currentUser}
                       mentionCandidates={mentionCandidates}
+                      readOnly={readOnly}
                       onPhaseUpdated={handlePhaseUpdated}
                       onCreateMilestone={handleCreateMilestone}
                     />
@@ -311,7 +322,7 @@ export default function ProjectDetailPage() {
         </div>
       </LayoutGroup>
 
-      <ProjectCanvases projectId={params.id} />
+      <ProjectCanvases projectId={params.id} readOnly={readOnly} />
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit project">
         <ProjectForm
@@ -337,8 +348,9 @@ export default function ProjectDetailPage() {
             currentUser={currentUser}
             mentionCandidates={mentionCandidates}
             boardLinked={Boolean(project.board_id)}
+            readOnly={readOnly}
             onCreate={handleCreateMilestone}
-            onToggle={project.board_id ? undefined : handleToggleMilestone}
+            onToggle={project.board_id || readOnly ? undefined : handleToggleMilestone}
             onDelete={handleDeleteMilestone}
           />
         </div>

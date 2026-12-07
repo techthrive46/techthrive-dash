@@ -1,6 +1,7 @@
 "use client";
 
 import { Avatar, ChevronDownIcon, IssueTypeIcon, SearchIcon } from "@/components/kanban/jira-icons";
+import { ViewOnlyBadge } from "@/components/layout/view-only-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,6 +28,9 @@ interface BoardHeaderProps {
   title: string;
   boardKey: string;
   linkedProjects?: LinkedProject[];
+  /** An admin viewing a board they aren't on. */
+  readOnly?: boolean;
+  owner?: User;
   editingTitle: boolean;
   onStartEditTitle: () => void;
   onCancelEditTitle: () => void;
@@ -41,6 +45,8 @@ export function BoardHeader({
   title,
   boardKey,
   linkedProjects = [],
+  readOnly = false,
+  owner,
   editingTitle,
   onStartEditTitle,
   onCancelEditTitle,
@@ -142,8 +148,9 @@ export function BoardHeader({
             <button
               type="button"
               onClick={onStartEditTitle}
-              className="min-w-0 truncate rounded-md text-left text-3xl font-semibold tracking-tight text-[var(--foreground)] transition-colors hover:text-[var(--accent)]"
-              title="Click to rename board"
+              disabled={readOnly}
+              className="min-w-0 truncate rounded-md text-left text-3xl font-semibold tracking-tight text-[var(--foreground)] transition-colors enabled:hover:text-[var(--accent)]"
+              title={readOnly ? undefined : "Click to rename board"}
             >
               {title}
             </button>
@@ -154,25 +161,31 @@ export function BoardHeader({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button onClick={onCreateIssue}>
-            + Create
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger aria-label="Board options" />
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={onStartEditTitle}>Rename board</DropdownMenuItem>
-              <DropdownMenuItem onClick={onEditKey}>Change issue key</DropdownMenuItem>
-              <DropdownMenuItem onClick={onAddColumn}>Add column</DropdownMenuItem>
-              {onDeleteBoard && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem destructive onClick={onDeleteBoard}>
-                    Delete board
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {readOnly ? (
+            <ViewOnlyBadge owner={owner} />
+          ) : (
+            <>
+              <Button onClick={onCreateIssue}>
+                + Create
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label="Board options" />
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={onStartEditTitle}>Rename board</DropdownMenuItem>
+                  <DropdownMenuItem onClick={onEditKey}>Change issue key</DropdownMenuItem>
+                  <DropdownMenuItem onClick={onAddColumn}>Add column</DropdownMenuItem>
+                  {onDeleteBoard && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem destructive onClick={onDeleteBoard}>
+                        Delete board
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
         </div>
       </div>
 

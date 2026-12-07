@@ -2,6 +2,7 @@
 
 import { DocToolbar } from "@/components/docs/doc-toolbar";
 import { DocIcon } from "@/components/docs/doc-icons";
+import { ViewOnlyBadge } from "@/components/layout/view-only-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +31,8 @@ const AUTOSAVE_DELAY_MS = 800;
 
 export function DocEditor({ doc }: { doc: Doc }) {
   const router = useRouter();
+  // An admin viewing someone else's document.
+  const readOnly = doc.is_owner === false;
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(doc.title);
   const [status, setStatus] = useState<SaveStatus>("saved");
@@ -95,7 +98,8 @@ export function DocEditor({ doc }: { doc: Doc }) {
     ],
     content: Object.keys(doc.content).length ? doc.content : "",
     immediatelyRender: false,
-    autofocus: Object.keys(doc.content).length ? false : "start",
+    editable: !readOnly,
+    autofocus: readOnly || Object.keys(doc.content).length ? false : "start",
     editorProps: {
       attributes: {
         class: "md-content doc-content outline-none",
@@ -105,6 +109,7 @@ export function DocEditor({ doc }: { doc: Doc }) {
       },
     },
     onUpdate: ({ editor: current }) => {
+      if (readOnly) return;
       queue({ content: current.getJSON(), content_text: current.getText() });
     },
   });
@@ -165,12 +170,13 @@ export function DocEditor({ doc }: { doc: Doc }) {
           <div className="min-w-0 flex-1">
             <input
               value={title}
+              readOnly={readOnly}
               onChange={(e) => {
                 setTitle(e.target.value);
                 queue({ title: e.target.value });
               }}
               onBlur={() => {
-                if (!title.trim()) setTitle("Untitled document");
+                if (!readOnly && !title.trim()) setTitle("Untitled document");
                 void flush();
               }}
               onKeyDown={(e) => {
@@ -188,30 +194,38 @@ export function DocEditor({ doc }: { doc: Doc }) {
               <Link href="/docs" className="hover:text-[var(--foreground)] hover:underline">
                 Docs
               </Link>
-              <span
-                role="status"
-                aria-live="polite"
-                className={cn(status === "error" && "text-red-500")}
-                title={status === "saved" ? `Last saved ${new Date(lastSavedAt).toLocaleString()}` : undefined}
-              >
-                {statusLabel}
-              </span>
+              {readOnly ? (
+                <ViewOnlyBadge owner={doc.owner} />
+              ) : (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={cn(status === "error" && "text-red-500")}
+                  title={status === "saved" ? `Last saved ${new Date(lastSavedAt).toLocaleString()}` : undefined}
+                >
+                  {statusLabel}
+                </span>
+              )}
             </div>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="Document options" />
             <DropdownMenuContent>
               <DropdownMenuItem onClick={() => router.push("/docs")}>All documents</DropdownMenuItem>
-              <DropdownMenuItem destructive onClick={handleDelete}>
-                Delete document
-              </DropdownMenuItem>
+              {!readOnly && (
+                <DropdownMenuItem destructive onClick={handleDelete}>
+                  Delete document
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
-        <div className="px-3 pb-2">
-          <DocToolbar editor={editor} />
-        </div>
+        {!readOnly && (
+          <div className="px-3 pb-2">
+            <DocToolbar editor={editor} />
+          </div>
+        )}
       </div>
 
       {/* Page canvas */}

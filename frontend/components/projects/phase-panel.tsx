@@ -32,6 +32,8 @@ interface PhasePanelProps {
   currentUser: User | null;
   /** People who can be @mentioned in updates. */
   mentionCandidates?: User[];
+  /** Hides everything that changes the project. */
+  readOnly?: boolean;
   onPhaseUpdated: (phase: ProjectPhase) => void;
   onCreateMilestone: (data: {
     title: string;
@@ -46,6 +48,7 @@ export function PhasePanel({
   milestones,
   currentUser,
   mentionCandidates,
+  readOnly = false,
   onPhaseUpdated,
   onCreateMilestone,
 }: PhasePanelProps) {
@@ -182,10 +185,11 @@ export function PhasePanel({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                disabled={savingStatus}
+                disabled={savingStatus || readOnly}
                 onClick={() => handleStatusChange(status)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-wait",
+                  "rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+                  readOnly ? "cursor-default" : "disabled:cursor-wait",
                   active
                     ? "text-white shadow-sm"
                     : "text-[var(--muted)] hover:text-[var(--foreground)]",
@@ -220,14 +224,22 @@ export function PhasePanel({
             </span>
           )}
         </div>
-        <MarkdownEditor
-          value={notesDraft}
-          onChange={setNotesDraft}
-          onSubmit={() => notesDirty && void handleSaveNotes()}
-          placeholder={`Decisions, links and context for ${meta.label.toLowerCase()}...`}
-          aria-label={`${meta.label} notes`}
-          className="[&_.md-content]:min-h-[7.5rem]"
-        />
+        {readOnly ? (
+          phase.notes ? (
+            <MarkdownView value={phase.notes} className="text-[var(--foreground)]" />
+          ) : (
+            <p className="text-xs text-[var(--muted)]">No notes yet.</p>
+          )
+        ) : (
+          <MarkdownEditor
+            value={notesDraft}
+            onChange={setNotesDraft}
+            onSubmit={() => notesDirty && void handleSaveNotes()}
+            placeholder={`Decisions, links and context for ${meta.label.toLowerCase()}...`}
+            aria-label={`${meta.label} notes`}
+            className="[&_.md-content]:min-h-[7.5rem]"
+          />
+        )}
         {notesDirty && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -296,45 +308,49 @@ export function PhasePanel({
             })}
           </ul>
         )}
-        <form onSubmit={handleAddMilestone} className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              value={milestoneTitle}
-              onChange={(e) => setMilestoneTitle(e.target.value)}
-              placeholder={`Add a ${meta.label.toLowerCase()} milestone`}
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={addingMilestone || !milestoneTitle.trim()}
-            className="shrink-0"
-          >
-            Add
-          </Button>
-        </form>
+        {!readOnly && (
+          <form onSubmit={handleAddMilestone} className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Input
+                value={milestoneTitle}
+                onChange={(e) => setMilestoneTitle(e.target.value)}
+                placeholder={`Add a ${meta.label.toLowerCase()} milestone`}
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={addingMilestone || !milestoneTitle.trim()}
+              className="shrink-0"
+            >
+              Add
+            </Button>
+          </form>
+        )}
       </section>
 
       {/* Updates */}
       <section className="space-y-3">
         <p className="tech-label">Updates · {phase.update_count}</p>
-        <form onSubmit={handlePostUpdate} className="space-y-2">
-          <MarkdownEditor
-            value={updateBody}
-            onChange={setUpdateBody}
-            onSubmit={() => void postUpdate()}
-            placeholder="Post an update on this phase... (@ to mention)"
-            aria-label="Phase update"
-            mentionCandidates={mentionCandidates}
-          />
-          <Button
-            type="submit"
-            className="px-3 py-1.5 text-xs"
-            disabled={postingUpdate || !updateBody.trim()}
-          >
-            Post update
-          </Button>
-        </form>
+        {!readOnly && (
+          <form onSubmit={handlePostUpdate} className="space-y-2">
+            <MarkdownEditor
+              value={updateBody}
+              onChange={setUpdateBody}
+              onSubmit={() => void postUpdate()}
+              placeholder="Post an update on this phase... (@ to mention)"
+              aria-label="Phase update"
+              mentionCandidates={mentionCandidates}
+            />
+            <Button
+              type="submit"
+              className="px-3 py-1.5 text-xs"
+              disabled={postingUpdate || !updateBody.trim()}
+            >
+              Post update
+            </Button>
+          </form>
+        )}
 
         {updatesLoading ? (
           <p className="text-xs text-[var(--muted)]">Loading updates...</p>
@@ -369,7 +385,7 @@ export function PhasePanel({
                           {formatDateTime(update.created_at)}
                         </span>
                       </p>
-                      {currentUser?.id === update.user.id && (
+                      {!readOnly && currentUser?.id === update.user.id && (
                         <Button
                           variant="ghost"
                           onClick={() => handleDeleteUpdate(update.id)}

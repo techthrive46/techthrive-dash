@@ -34,6 +34,7 @@ interface KanbanColumnProps {
   visibleCards: KanbanCard[];
   index: number;
   creating: boolean;
+  readOnly?: boolean;
   onOpenCreate: (columnId: string) => void;
   onCloseCreate: () => void;
   onCreateIssue: (columnId: string, title: string, issueType: IssueType) => Promise<void>;
@@ -199,6 +200,7 @@ export function KanbanColumn({
   visibleCards,
   index,
   creating,
+  readOnly = false,
   onOpenCreate,
   onCloseCreate,
   onCreateIssue,
@@ -248,39 +250,52 @@ export function KanbanColumn({
       )}
     >
       <div
-        className="flex cursor-grab touch-none items-center gap-2 px-3 pb-2 pt-3 active:cursor-grabbing"
+        className={cn(
+          "flex items-center gap-2 px-3 pb-2 pt-3",
+          !readOnly && "cursor-grab touch-none active:cursor-grabbing",
+        )}
         {...attributes}
         {...listeners}
       >
         <div onPointerDown={stopDragPropagation} className="flex shrink-0">
-          <ColumnColorPicker
-            color={theme.color}
-            onChange={(color) => onColorChange(column.id, color)}
-          />
+          {readOnly ? (
+            <span
+              aria-hidden
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: theme.color }}
+            />
+          ) : (
+            <ColumnColorPicker
+              color={theme.color}
+              onChange={(color) => onColorChange(column.id, color)}
+            />
+          )}
         </div>
         <ColumnHeading column={column} count={column.cards.length} overLimit={overLimit} />
-        <div
-          onPointerDown={stopDragPropagation}
-          className="ml-auto opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-        >
-          <DropdownMenu>
-            <DropdownMenuTrigger variant="ghost" aria-label={`${column.name} column options`} />
-            <DropdownMenuContent className="min-w-[180px]">
-              <DropdownMenuItem onClick={() => onOpenCreate(column.id)}>Create ticket</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onEditWipLimit(column.id)}>
-                {column.wip_limit === null ? "Set column limit" : "Edit column limit"}
-              </DropdownMenuItem>
-              {onDeleteColumn && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem destructive onClick={() => onDeleteColumn(column.id)}>
-                    Delete column
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {!readOnly && (
+          <div
+            onPointerDown={stopDragPropagation}
+            className="ml-auto opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger variant="ghost" aria-label={`${column.name} column options`} />
+              <DropdownMenuContent className="min-w-[180px]">
+                <DropdownMenuItem onClick={() => onOpenCreate(column.id)}>Create ticket</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onEditWipLimit(column.id)}>
+                  {column.wip_limit === null ? "Set column limit" : "Edit column limit"}
+                </DropdownMenuItem>
+                {onDeleteColumn && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem destructive onClick={() => onDeleteColumn(column.id)}>
+                      Delete column
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </div>
 
       <div
@@ -300,7 +315,7 @@ export function KanbanColumn({
           </AnimatePresence>
         </SortableContext>
 
-        {creating ? (
+        {readOnly ? null : creating ? (
           <InlineCreate
             onSubmit={(title, issueType) => onCreateIssue(column.id, title, issueType)}
             onClose={onCloseCreate}

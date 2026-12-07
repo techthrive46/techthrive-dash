@@ -5,7 +5,7 @@ from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 
-from projects.access import accessible_canvases
+from projects.access import canvases_for
 
 from .serializers import CanvasListSerializer, CanvasSerializer
 
@@ -14,7 +14,7 @@ class CanvasViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        qs = accessible_canvases(self.request.user).select_related("user", "project")
+        qs = canvases_for(self.request, listing=self.action == "list").select_related("user", "project")
         if self.action == "list":
             query = self.request.query_params.get("q", "").strip()
             if query:

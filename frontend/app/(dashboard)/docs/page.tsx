@@ -5,6 +5,7 @@ import { DocIcon } from "@/components/docs/doc-icons";
 import { DocsIcon } from "@/components/icons/nav-icons";
 import { SearchIcon } from "@/components/kanban/jira-icons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/layout/page-header";
+import { ScopeToggle, useListScope } from "@/components/layout/scope-toggle";
 import { FadeIn } from "@/components/motion/fade-in";
 import {
   DropdownMenu,
@@ -41,7 +42,8 @@ export default function DocsHomePage() {
   const [query, setQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [creating, setCreating] = useState(false);
-  const { data: docs = null } = useDocs(searchTerm);
+  const scope = useListScope();
+  const { data: docs = null } = useDocs(searchTerm, scope);
   // Captured once so "edited this week" is stable across renders.
   const [loadedAt] = useState(() => Date.now());
 
@@ -90,6 +92,7 @@ export default function DocsHomePage() {
     <>
       <PageHeader
         title="Docs"
+        tags={<ScopeToggle />}
         description="Write and share notes, specs and guides."
         actions={
           <label className="relative w-full sm:w-72">
@@ -200,7 +203,10 @@ export default function DocsHomePage() {
                     <p className="truncate pr-7 text-sm font-semibold text-[var(--foreground)]">{doc.title}</p>
                     <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
                       <DocIcon className="h-3.5 w-2.5 shrink-0" />
-                      Edited {formatEdited(doc.updated_at)}
+                      <span className="truncate pr-7">
+                        {scope === "all" && !doc.is_owner ? `${doc.owner.email} · ` : ""}
+                        Edited {formatEdited(doc.updated_at)}
+                      </span>
                     </p>
                   </div>
                 </Link>
@@ -209,9 +215,11 @@ export default function DocsHomePage() {
                     <DropdownMenuTrigger variant="ghost" aria-label={`Options for ${doc.title}`} />
                     <DropdownMenuContent className="min-w-[160px]">
                       <DropdownMenuItem onClick={() => router.push(`/docs/${doc.id}`)}>Open</DropdownMenuItem>
-                      <DropdownMenuItem destructive onClick={() => handleDelete(doc)}>
-                        Delete
-                      </DropdownMenuItem>
+                      {doc.is_owner && (
+                        <DropdownMenuItem destructive onClick={() => handleDelete(doc)}>
+                          Delete
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>

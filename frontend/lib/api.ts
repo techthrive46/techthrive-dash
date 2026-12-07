@@ -21,6 +21,7 @@ import type {
   ManagedUserList,
   Milestone,
   MilestoneComment,
+  ListScope,
   PaginatedResponse,
   PhaseStatus,
   PhaseUpdate,
@@ -141,6 +142,27 @@ function unwrapList<T>(data: PaginatedResponse<T> | T[]): T[] {
   return data.results;
 }
 
+/**
+ * A list, with `scope=all` added when an admin asks for everyone's items. That
+ * can run past one page, so it loads them all.
+ */
+async function fetchList<T>(
+  path: string,
+  scope: ListScope = "mine",
+  params = new URLSearchParams(),
+): Promise<T[]> {
+  if (scope === "all") params.set("scope", "all");
+  const items: T[] = [];
+  for (let page = 1; ; page += 1) {
+    if (page > 1) params.set("page", String(page));
+    const data = await apiFetch<PaginatedResponse<T> | T[]>(
+      params.size ? `${path}?${params}` : path,
+    );
+    items.push(...unwrapList(data));
+    if (scope !== "all" || Array.isArray(data) || !data.next) return items;
+  }
+}
+
 export const api = {
   // Auth calls skip the 401 refresh-and-retry: a 401 here is the answer (e.g.
   // "waiting for an admin"), and retrying would replace it with "Unauthorized".
@@ -194,12 +216,7 @@ export const api = {
   getDashboardSummary: () =>
     apiFetch<DashboardSummary>("/api/dashboard/summary/"),
 
-  getProjects: async () => {
-    const data = await apiFetch<PaginatedResponse<Project> | Project[]>(
-      "/api/projects/",
-    );
-    return unwrapList(data);
-  },
+  getProjects: (scope?: ListScope) => fetchList<Project>("/api/projects/", scope),
 
   getProject: (id: string) => apiFetch<Project>(`/api/projects/${id}/`),
 
@@ -341,12 +358,10 @@ export const api = {
       { method: "DELETE" },
     ),
 
-  getDocs: async (query = "") => {
-    const params = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-    const data = await apiFetch<PaginatedResponse<DocListItem> | DocListItem[]>(
-      `/api/docs/${params}`,
-    );
-    return unwrapList(data);
+  getDocs: (query = "", scope?: ListScope) => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    return fetchList<DocListItem>("/api/docs/", scope, params);
   },
 
   getDoc: (id: string) => apiFetch<Doc>(`/api/docs/${id}/`),
@@ -365,15 +380,11 @@ export const api = {
 
   deleteDoc: (id: string) => apiFetch<void>(`/api/docs/${id}/`, { method: "DELETE" }),
 
-  getCanvases: async (query = "", project = "") => {
+  getCanvases: (query = "", project = "", scope?: ListScope) => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (project) params.set("project", project);
-    const search = params.size ? `?${params}` : "";
-    const data = await apiFetch<PaginatedResponse<CanvasListItem> | CanvasListItem[]>(
-      `/api/canvases/${search}`,
-    );
-    return unwrapList(data);
+    return fetchList<CanvasListItem>("/api/canvases/", scope, params);
   },
 
   getCanvas: (id: string) => apiFetch<Canvas>(`/api/canvases/${id}/`),
@@ -412,12 +423,7 @@ export const api = {
   getAnalyticsRealtime: (siteId: string) =>
     apiFetch<AnalyticsRealtime>(`/api/analytics/sites/${siteId}/realtime/`),
 
-  getBoards: async () => {
-    const data = await apiFetch<PaginatedResponse<Board> | Board[]>(
-      "/api/boards/",
-    );
-    return unwrapList(data);
-  },
+  getBoards: (scope?: ListScope) => fetchList<Board>("/api/boards/", scope),
 
   getBoard: (id: string) => apiFetch<Board>(`/api/boards/${id}/`),
 

@@ -54,10 +54,15 @@ type SettingsDialog =
   | { kind: "key" }
   | null;
 
+// Without sensors nothing can be dragged.
+const NO_SENSORS: ReturnType<typeof useSensors> = [];
+
 export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
   const queryClient = useQueryClient();
   const { data: board, isPending: loading } = useBoard(boardId);
   const { data: currentUser = null } = useCurrentUser();
+  // An admin viewing a board they aren't on.
+  const readOnly = board?.can_edit === false;
   const columns = useMemo(() => board?.columns ?? [], [board]);
   const [activeCard, setActiveCard] = useState<KanbanCard | null>(null);
   const [activeColumn, setActiveColumn] = useState<KanbanColumn | null>(null);
@@ -138,7 +143,7 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
   // activity feed and milestone progress. Mark those stale without refetching
   // now; each refetches the next time its page is visited.
   function markRelatedStale() {
-    for (const queryKey of [queryKeys.boards.list(), queryKeys.projects.all, queryKeys.dashboard]) {
+    for (const queryKey of [queryKeys.boards.lists(), queryKeys.projects.all, queryKeys.dashboard]) {
       void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
     }
   }
@@ -459,6 +464,8 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
         title={board.title}
         boardKey={board.key}
         linkedProjects={board.linked_projects}
+        readOnly={readOnly}
+        owner={board.owner}
         editingTitle={editingTitle}
         onStartEditTitle={() => setEditingTitle(true)}
         onCancelEditTitle={() => setEditingTitle(false)}
@@ -485,7 +492,7 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <DndContext
-          sensors={sensors}
+          sensors={readOnly ? NO_SENSORS : sensors}
           collisionDetection={collisionDetection}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
@@ -503,6 +510,7 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
                       allColumns={columns}
                       visibleCards={visibleCardsByColumn.get(column.id) ?? []}
                       index={index}
+                      readOnly={readOnly}
                       creating={creatingInColumn === column.id}
                       onOpenCreate={setCreatingInColumn}
                       onCloseCreate={() => setCreatingInColumn(null)}
@@ -514,15 +522,17 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
                     />
                   ))}
                 </AnimatePresence>
-                <button
-                  type="button"
-                  onClick={() => openDialog({ kind: "add-column" })}
-                  aria-label="Add column"
-                  title="Add column"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--border-strong)] text-lg text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-light)] hover:text-[var(--accent)]"
-                >
-                  +
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => openDialog({ kind: "add-column" })}
+                    aria-label="Add column"
+                    title="Add column"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--border-strong)] text-lg text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-light)] hover:text-[var(--accent)]"
+                  >
+                    +
+                  </button>
+                )}
               </div>
             </div>
           </SortableContext>
@@ -557,9 +567,10 @@ export function KanbanBoard({ boardId, onDeleteBoard }: KanbanBoardProps) {
             members={board.members ?? []}
             linkedProjects={board.linked_projects ?? []}
             currentUser={currentUser}
+            readOnly={readOnly}
             onClose={closeIssue}
             onUpdate={(patch) => handleUpdateCard(openCard.id, patch)}
-            onDelete={() => handleDeleteCard(openCard.id)}
+            onDelete={readOnly ? undefined : () => handleDeleteCard(openCard.id)}
             onCommentCountChange={(count) => handleCommentCountChange(openCard.id, count)}
           />
         )}

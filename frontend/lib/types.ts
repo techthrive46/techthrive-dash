@@ -7,7 +7,10 @@ export interface User {
   email: string;
 }
 
-/** The signed-in user. Admins (`is_staff`) review sign-ups. */
+/** Whose items a list shows: your own and shared ones, or (admins only) everyone's. */
+export type ListScope = "mine" | "all";
+
+/** The signed-in user. Admins (`is_staff`) review sign-ups and can view everyone's work. */
 export interface CurrentUser extends User {
   is_staff: boolean;
 }
@@ -107,6 +110,8 @@ export interface Project {
   owner?: User;
   /** Whether the viewer created the project (and so manages its members). */
   is_owner?: boolean;
+  /** False when an admin is viewing someone else's work. */
+  can_edit?: boolean;
   members?: User[];
   /** List view only: how many people it's shared with, not counting the owner. */
   member_count?: number;
@@ -196,6 +201,8 @@ export interface Board {
   linked_projects?: LinkedProject[];
   owner?: User;
   is_owner?: boolean;
+  /** False when an admin is viewing someone else's work. */
+  can_edit?: boolean;
   /** Everyone who can see the board (owner plus linked projects' members). */
   members?: User[];
   column_count?: number;
@@ -313,6 +320,8 @@ export interface DashboardSummary {
 export interface DocListItem {
   id: string;
   title: string;
+  owner: User;
+  is_owner: boolean;
   excerpt: string;
   created_at: string;
   updated_at: string;
@@ -324,6 +333,8 @@ export type DocContent = JSONContent;
 export interface Doc {
   id: string;
   title: string;
+  owner: User;
+  is_owner: boolean;
   content: DocContent;
   content_text: string;
   created_at: string;
@@ -350,6 +361,8 @@ export interface CanvasListItem {
 }
 
 export interface Canvas extends CanvasListItem {
+  /** False when an admin is viewing someone else's work. */
+  can_edit?: boolean;
   scene: CanvasScene;
   scene_text: string;
   version: number;

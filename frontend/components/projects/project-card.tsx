@@ -71,10 +71,13 @@ function ShareIcon(props: SVGProps<SVGSVGElement>) {
 export function ProjectCard({
   project,
   index = 0,
+  showOwner = false,
   onShare,
 }: {
   project: Project;
   index?: number;
+  /** Name the owner rather than just saying "Shared", for admins viewing everyone's. */
+  showOwner?: boolean;
   /** Shows a Share button that calls this, for managing who can see the project. */
   onShare?: (project: Project) => void;
 }) {
@@ -115,9 +118,11 @@ export function ProjectCard({
             {project.is_owner === false && (
               <span
                 className="chip py-1 text-[11px]"
-                title={`Shared by ${project.owner?.email ?? "another user"}`}
+                title={`${showOwner ? "Owned" : "Shared"} by ${project.owner?.email ?? "another user"}`}
               >
-                Shared
+                <span className="max-w-36 truncate">
+                  {showOwner ? project.owner?.email : "Shared"}
+                </span>
               </span>
             )}
           </div>

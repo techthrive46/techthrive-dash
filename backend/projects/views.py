@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from notifications import services as notifications
 
-from .access import accessible_projects
+from .access import projects_for
 from .models import Milestone, MilestoneComment, PhaseUpdate, Project, ProjectPhase
 from .serializers import (
     AddMemberSerializer,
@@ -28,7 +28,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        qs = accessible_projects(self.request.user).select_related("user")
+        qs = projects_for(self.request, listing=self.action == "list").select_related("user")
         if self.action == "list":
             # A subquery, not Count("members"): joining members would multiply
             # the milestone rows the counts below add up.
@@ -133,14 +133,14 @@ class MilestoneListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         return Milestone.objects.filter(
             project_id=self.kwargs["project_id"],
-            project__in=accessible_projects(self.request.user),
+            project__in=projects_for(self.request),
         )
 
     def perform_create(self, serializer):
         from kanban.sync import create_card_for_milestone
 
         project = get_object_or_404(
-            accessible_projects(self.request.user),
+            projects_for(self.request),
             id=self.kwargs["project_id"],
         )
         milestone = serializer.save(project=project)
@@ -155,7 +155,7 @@ class MilestoneDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return Milestone.objects.filter(
             project_id=self.kwargs["project_id"],
-            project__in=accessible_projects(self.request.user),
+            project__in=projects_for(self.request),
         )
 
     def perform_update(self, serializer):
@@ -173,7 +173,7 @@ class MilestoneCommentListCreateView(generics.ListCreateAPIView):
         return MilestoneComment.objects.filter(
             milestone_id=self.kwargs["milestone_id"],
             milestone__project_id=self.kwargs["project_id"],
-            milestone__project__in=accessible_projects(self.request.user),
+            milestone__project__in=projects_for(self.request),
         ).select_related("user")
 
     def perform_create(self, serializer):
@@ -181,7 +181,7 @@ class MilestoneCommentListCreateView(generics.ListCreateAPIView):
             Milestone,
             id=self.kwargs["milestone_id"],
             project_id=self.kwargs["project_id"],
-            project__in=accessible_projects(self.request.user),
+            project__in=projects_for(self.request),
         )
         comment = serializer.save(user=self.request.user, milestone=milestone)
         notifications.notify_milestone_comment_mentions(comment, self.request.user)
@@ -196,7 +196,7 @@ class MilestoneCommentDetailView(generics.RetrieveUpdateDestroyAPIView):
         return MilestoneComment.objects.filter(
             milestone_id=self.kwargs["milestone_id"],
             milestone__project_id=self.kwargs["project_id"],
-            milestone__project__in=accessible_projects(self.request.user),
+            milestone__project__in=projects_for(self.request),
         ).select_related("user")
 
     def check_object_permissions(self, request, obj):
@@ -214,7 +214,7 @@ class ProjectPhaseDetailView(generics.RetrieveUpdateAPIView):
     def get_queryset(self):
         return ProjectPhase.objects.filter(
             project_id=self.kwargs["project_id"],
-            project__in=accessible_projects(self.request.user),
+            project__in=projects_for(self.request),
         ).annotate(update_count=Count("updates"))
 
     def perform_update(self, serializer):
@@ -242,7 +242,7 @@ class PhaseUpdateListCreateView(generics.ListCreateAPIView):
         return PhaseUpdate.objects.filter(
             phase__key=self.kwargs["phase_key"],
             phase__project_id=self.kwargs["project_id"],
-            phase__project__in=accessible_projects(self.request.user),
+            phase__project__in=projects_for(self.request),
         ).select_related("user")
 
     def perform_create(self, serializer):
@@ -250,7 +250,7 @@ class PhaseUpdateListCreateView(generics.ListCreateAPIView):
             ProjectPhase,
             key=self.kwargs["phase_key"],
             project_id=self.kwargs["project_id"],
-            project__in=accessible_projects(self.request.user),
+            project__in=projects_for(self.request),
         )
         update = serializer.save(user=self.request.user, phase=phase)
         notifications.notify_phase_update_mentions(update, self.request.user)
@@ -265,7 +265,7 @@ class PhaseUpdateDetailView(generics.DestroyAPIView):
         return PhaseUpdate.objects.filter(
             phase__key=self.kwargs["phase_key"],
             phase__project_id=self.kwargs["project_id"],
-            phase__project__in=accessible_projects(self.request.user),
+            phase__project__in=projects_for(self.request),
         )
 
     def check_object_permissions(self, request, obj):
